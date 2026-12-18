@@ -511,6 +511,9 @@ class BLEClient:
 
     async def _request_response(self, request_data):
         async with self.lock:
+            if self.client is None or self.write_char is None:
+                logger.debug("Not connected, skipping request to '%s'", self.address)
+                return None
             try:
                 # If there are previous responses, flush them out
                 while not self.queue.empty():
@@ -526,10 +529,10 @@ class BLEClient:
                     await self.disconnect()
                     return None
 
-            except asyncio.exceptions.CancelledError:
+            except asyncio.CancelledError:
                 logger.debug("Received CancelledError")
                 await self.disconnect()
-                return None
+                raise
             except BleakError as err:
                 logger.warning("BLE communication failed: %s", err)
                 await self.disconnect()
@@ -546,6 +549,9 @@ class BLEClient:
         max_attempts = 3
 
         async with self.lock:
+            if self.client is None or self.write_char is None:
+                logger.debug("Not connected, skipping request to '%s'", self.address)
+                return None
             for attempt in range(max_attempts):
                 try:
                     logger.debug("Retry attempt %d/%d", attempt + 1, max_attempts)
@@ -568,10 +574,10 @@ class BLEClient:
 
                     logger.debug("No response on attempt %d", attempt + 1)
 
-                except asyncio.exceptions.CancelledError:
+                except asyncio.CancelledError:
                     logger.debug("Received CancelledError")
                     await self.disconnect()
-                    return None
+                    raise
                 except BleakError as err:
                     logger.warning("BLE communication failed: %s", err)
                     await self.disconnect()
@@ -755,11 +761,16 @@ class BLEClient:
                 return ResponseResult.UNKNOWN_ERROR
             if command.validate_command_response(response) is False:
                 logger.warning("PIN response failed validation")
+                await self.disconnect()
                 return ResponseResult.UNKNOWN_ERROR
             result = self.get_response_result(response)
             # If the result is UNKNOWN_ERROR, assume the pin was invalid
             if result == ResponseResult.UNKNOWN_ERROR:
-                return ResponseResult.INVALID_PIN
+                result = ResponseResult.INVALID_PIN
+
+            if result != ResponseResult.OK:
+                # Don't keep an unauthenticated connection open
+                await self.disconnect()
 
             return result
 
@@ -820,11 +831,19 @@ class BLEClient:
                             )
                             continue
 
-                        if char.uuid == "00002a00-0000-1000-8000-00805f9b34fb":
-                            model = value.decode()
+                        try:
+                            if char.uuid == "00002a00-0000-1000-8000-00805f9b34fb":
+                                model = value.decode()
 
-                        if char.uuid == PROTOCOL_DESCRIPTOR_CHAR:
-                            device_type = value.rstrip(b"\x00").decode()
+                            if char.uuid == PROTOCOL_DESCRIPTOR_CHAR:
+                                device_type = value.rstrip(b"\x00").decode()
+                        except UnicodeDecodeError as e:
+                            logger.debug(
+                                "  [Characteristic] %s, unable to decode value %r: %s",
+                                char,
+                                value,
+                                e,
+                            )
 
                     elif "read" in char.properties:
                         logger.debug(
