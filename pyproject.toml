@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=62.3", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "husqvarna_automower_ble"
-version = "1.7.5"
+version = "1.7.6"
 description = "An unofficial reverse engineered Husqvarna Automower Connect BLE library"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -26,7 +26,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "mypy>=1.17.0",
-  "ruff>=0.4.2",
+  "ruff==0.14.0",
 ]
 
 [tool.setuptools.package-data]
