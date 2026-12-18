@@ -73,7 +73,13 @@ class Mower(BLEClient):
             logger.warning("Command failed: %s (%s)", command_name, result.name)
             return (None, False)
 
-        response_dict = command.parse_response(response)
+        try:
+            response_dict = command.parse_response(response)
+        except ValueError as err:
+            logger.warning(
+                "Unable to parse response for command %s: %s", command_name, err
+            )
+            return (None, False)
         if (
             response_dict is not None and len(response_dict) == 1
         ):  # If there is only one key in the response, return the value
@@ -135,31 +141,45 @@ class Mower(BLEClient):
         battery, ok = await self.command("GetBatteryLevel")
         return battery if ok and isinstance(battery, int) else None
 
-    async def is_charging(self) -> bool:
+    async def is_charging(self) -> bool | None:
         """Check if the mower is charging."""
         response, ok = await self.command("IsCharging")
-        return bool(response) if ok and response is not None else False
+        if not ok or response is None:
+            return None
+        return bool(response)
 
     async def mower_mode(self) -> ModeOfOperation | None:
         """Query the mower mode"""
         mode, ok = await self.command("GetMode")
         if not ok or not isinstance(mode, int):
             return None
-        return ModeOfOperation(mode)
+        try:
+            return ModeOfOperation(mode)
+        except ValueError:
+            logger.warning("Unknown mower mode: %d", mode)
+            return None
 
     async def mower_state(self) -> MowerState | None:
         """Query the mower state"""
         state, ok = await self.command("GetState")
         if not ok or not isinstance(state, int):
             return None
-        return MowerState(state)
+        try:
+            return MowerState(state)
+        except ValueError:
+            logger.warning("Unknown mower state: %d", state)
+            return None
 
     async def mower_activity(self) -> MowerActivity | None:
         """Query the mower activity"""
         activity, ok = await self.command("GetActivity")
         if not ok or not isinstance(activity, int):
             return None
-        return MowerActivity(activity)
+        try:
+            return MowerActivity(activity)
+        except ValueError:
+            logger.warning("Unknown mower activity: %d", activity)
+            return None
 
     async def mower_override_status(self) -> OverrideAction | None:
         """Query the mower override status"""
@@ -181,7 +201,11 @@ class Mower(BLEClient):
         error, ok = await self.command("GetError")
         if not ok or not isinstance(error, int):
             return None
-        return ErrorCodes(error)
+        try:
+            return ErrorCodes(error)
+        except ValueError:
+            logger.warning("Unknown mower error code: %d", error)
+            return None
 
     async def mower_next_start_time(self) -> dt.datetime | None:
         """Query the mower next start time"""
@@ -314,7 +338,10 @@ async def main(mower: Mower, args: argparse.Namespace):
         print(f"Battery is: {battery_level}%")
 
         charging = await mower.is_charging()
-        print("Mower is charging" if charging else "Mower is not charging")
+        if charging is None:
+            print("Mower charging state: Unknown")
+        else:
+            print("Mower is charging" if charging else "Mower is not charging")
 
         mode = await mower.mower_mode()
         print(f"Mower mode: {mode.name if mode is not None else 'Unknown'}")
