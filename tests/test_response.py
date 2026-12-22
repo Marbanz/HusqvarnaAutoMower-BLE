@@ -124,6 +124,14 @@ class TestRequestMethods(unittest.TestCase):
                 bytearray.fromhex("02fd1100b63b604701db01afea110200000100")
             )
 
+    def test_validate_response_payload_crc(self):
+        command = Command(1197489078, self.protocol["IsCharging"])
+        response = bytearray.fromhex("02fd1200b63b604701db01af0a101500000100011603")
+        self.assertTrue(command.validate_command_response(response))
+
+        response[19] = 0x00  # Corrupt the payload, the CRC no longer matches
+        self.assertFalse(command.validate_command_response(response))
+
 
 if __name__ == "__main__":
     unittest.main()

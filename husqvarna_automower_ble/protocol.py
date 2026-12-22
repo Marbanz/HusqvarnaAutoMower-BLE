@@ -321,6 +321,11 @@ class Command:
         if response_data[15] != 0x00:  # high byte of 'command' (self.minor)
             return False
 
+        # Packet CRC, covers everything between the start byte and the CRC itself
+        length = response_data[2]
+        if response_data[length + 2] != crc(response_data, 1, length + 1):
+            return False
+
         if (
             response_data[16] != 0x00
         ):  # result: OK(0), UNKNOWN_ERROR(1), INVALID_VALUE(2), OUT_OF_RANGE(3), NOT_AVAILABLE(4), NOT_ALLOWED(5), INVALID_GROUP(6), INVALID_ID(7), DEVICE_BUSY(8), INVALID_PIN(9), MOWER_BLOCKED(10);
@@ -549,10 +554,12 @@ class BLEClient:
         max_attempts = 3
 
         async with self.lock:
-            if self.client is None or self.write_char is None:
-                logger.debug("Not connected, skipping request to '%s'", self.address)
-                return None
             for attempt in range(max_attempts):
+                if self.client is None or self.write_char is None:
+                    logger.debug(
+                        "Not connected, skipping request to '%s'", self.address
+                    )
+                    return None
                 try:
                     logger.debug("Retry attempt %d/%d", attempt + 1, max_attempts)
 
@@ -736,7 +743,11 @@ class BLEClient:
                 await self.disconnect()
                 return ResponseResult.NOT_ALLOWED
 
-        await asyncio.sleep(3.0)
+        try:
+            await asyncio.sleep(3.0)
+        except asyncio.CancelledError:
+            await self.disconnect()
+            raise
 
         logger.debug("Setting channel ID")
         request = self.generate_request_setup_channel_id()
