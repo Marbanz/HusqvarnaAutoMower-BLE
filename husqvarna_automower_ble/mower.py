@@ -208,7 +208,10 @@ class Mower(BLEClient):
             return None
 
     async def mower_next_start_time(self) -> dt.datetime | None:
-        """Query the mower next start time"""
+        """Query the mower next start time
+
+        Returns a naive datetime in the mower's local time.
+        """
         next_start_time, ok = await self.command("GetNextStartTime")
         if not ok or not isinstance(next_start_time, int) or next_start_time == 0:
             return None
@@ -248,12 +251,16 @@ class Mower(BLEClient):
             raise ValueError("Duration must be greater than 0")
 
         async with self.command_lock:
-            _, ok1 = await self._command("SetMode", mode=ModeOfOperation.AUTO)
-            _, ok2 = await self._command(
+            _, ok = await self._command("SetMode", mode=ModeOfOperation.AUTO)
+            if not ok:
+                return False
+            _, ok = await self._command(
                 "SetOverrideMow", duration=int(duration_hours * 3600)
             )
-            _, ok3 = await self._command("StartTrigger")
-        return ok1 and ok2 and ok3
+            if not ok:
+                return False
+            _, ok = await self._command("StartTrigger")
+        return ok
 
     async def mower_pause(self) -> bool:
         """Pause the mower's current operation
@@ -277,9 +284,11 @@ class Mower(BLEClient):
         Returns True if the commands succeeded.
         """
         async with self.command_lock:
-            _, ok1 = await self._command("SetOverrideParkUntilNextStart")
-            _, ok2 = await self._command("StartTrigger")
-        return ok1 and ok2
+            _, ok = await self._command("SetOverrideParkUntilNextStart")
+            if not ok:
+                return False
+            _, ok = await self._command("StartTrigger")
+        return ok
 
     async def mower_park_indefinitely(self) -> bool:
         """Park the mower indefinitely
@@ -287,10 +296,12 @@ class Mower(BLEClient):
         Returns True if the commands succeeded.
         """
         async with self.command_lock:
-            _, ok1 = await self._command("ClearOverride")
-            _, ok2 = await self._command("SetMode", mode=ModeOfOperation.HOME)
-            _, ok3 = await self._command("StartTrigger")
-        return ok1 and ok2 and ok3
+            await self._command("ClearOverride")  # A failure here is not blocking
+            _, ok = await self._command("SetMode", mode=ModeOfOperation.HOME)
+            if not ok:
+                return False
+            _, ok = await self._command("StartTrigger")
+        return ok
 
     async def mower_auto(self) -> bool:
         """Set the mower to automatic operation
@@ -298,10 +309,12 @@ class Mower(BLEClient):
         Returns True if the commands succeeded.
         """
         async with self.command_lock:
-            _, ok1 = await self._command("ClearOverride")
-            _, ok2 = await self._command("SetMode", mode=ModeOfOperation.AUTO)
-            _, ok3 = await self._command("StartTrigger")
-        return ok1 and ok2 and ok3
+            await self._command("ClearOverride")  # A failure here is not blocking
+            _, ok = await self._command("SetMode", mode=ModeOfOperation.AUTO)
+            if not ok:
+                return False
+            _, ok = await self._command("StartTrigger")
+        return ok
 
 
 async def main(mower: Mower, args: argparse.Namespace):
@@ -420,6 +433,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--command",
         metavar="<command>",
+        choices=("resume", "pause", "park", "override"),
         default=None,
         help="Send command to control mower (one of resume, pause, park, or override).",
     )

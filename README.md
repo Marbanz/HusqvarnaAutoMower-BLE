@@ -27,12 +27,18 @@ You can test querying data from your Automower using the following commands:
 
 ### Query Mower Data
 ```bash
-python -m husqvarna_automower_ble.mower --address D8:B6:73:40:07:37
+python -m husqvarna_automower_ble.mower --address AA:BB:CC:DD:EE:FF
+```
+
+### Authenticate with a PIN
+If your mower requires a PIN, add `--pin` to any command (experimental):
+```bash
+python -m husqvarna_automower_ble.mower --address AA:BB:CC:DD:EE:FF --pin 1234
 ```
 
 ### Send Commands to the Mower
 ```bash
-python -m husqvarna_automower_ble.mower --address D8:B6:73:40:07:37 --command park
+python -m husqvarna_automower_ble.mower --address AA:BB:CC:DD:EE:FF --command park
 ```
 
 ### Available Commands:
