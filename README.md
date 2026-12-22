@@ -31,7 +31,7 @@ python -m husqvarna_automower_ble.mower --address AA:BB:CC:DD:EE:FF
 ```
 
 ### Authenticate with a PIN
-If your mower requires a PIN, add `--pin` to any command (experimental):
+If your mower requires a PIN, add `--pin` to any command:
 ```bash
 python -m husqvarna_automower_ble.mower --address AA:BB:CC:DD:EE:FF --pin 1234
 ```
