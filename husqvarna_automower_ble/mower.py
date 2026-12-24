@@ -427,7 +427,7 @@ if __name__ == "__main__":
         metavar="<code>",
         type=int,
         default=None,
-        help="Send PIN to authenticate. This feature is experimental and might not work.",
+        help="Send PIN to authenticate.",
     )
 
     parser.add_argument(

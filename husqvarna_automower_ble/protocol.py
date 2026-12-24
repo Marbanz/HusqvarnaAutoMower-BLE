@@ -538,7 +538,7 @@ class BLEClient:
                 logger.debug("Received CancelledError")
                 await self.disconnect()
                 raise
-            except BleakError as err:
+            except (BleakError, TimeoutError) as err:
                 logger.warning("BLE communication failed: %s", err)
                 await self.disconnect()
                 raise
@@ -605,6 +605,14 @@ class BLEClient:
 
         Returns a ResponseResult
         """
+        try:
+            return await self._connect(device)
+        except BaseException:
+            # Never leave a partially set up connection open
+            await self.disconnect()
+            raise
+
+    async def _connect(self, device) -> ResponseResult:
         if self.is_connected():
             logger.debug("Already connected")
             return ResponseResult.OK
@@ -650,7 +658,7 @@ class BLEClient:
             if not self.client.is_connected:
                 await self.disconnect()
                 return ResponseResult.UNKNOWN_ERROR
-        except BleakError as err:
+        except Exception as err:
             logger.info("Pairing failed, continuing with protocol handshake: %s", err)
             if not self.client.is_connected:
                 await self.disconnect()
